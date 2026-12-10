@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 功能增强包图标（第40棒 vv 2026-12-08）：和视觉增强包用同一枚反色 EXV 标——实心方块填满，EXV 字标镂空成透明；几何直接取自视觉包 icon.svg，两个增强包图标保持一致。 -->
+  <defs>
+    <mask id="exv-negative-cut">
+      <rect width="64" height="64" fill="#ffffff"/>
+      <g fill="#000000" transform="translate(7.05 16.2) scale(0.06534)">
+        <path d="M0 0 H181 L241 61 H61 V422 H241 L181 483 H0 Z"/>
+        <path d="M584 0 H764 L703 61 H524 Z"/>
+        <path d="M120 212 H233 L262 241.5 L233 271 H120 Z"/>
+        <path d="M174 72 H253 L592 411 H513 Z"/>
+        <path d="M512 72 H591 L461 202 H382 Z"/>
+        <path d="M303 281 H382 L252 411 H173 Z"/>
+        <path d="M524 422 H704 L764 483 H584 Z"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="64" height="64" fill="#00fff0" mask="url(#exv-negative-cut)"/>
+</svg>

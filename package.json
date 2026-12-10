@@ -1,0 +1,56 @@
+{
+  "name": "dsh-exv-theme-function",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "EXV Theme Function: optional function enhancement pack for the EXV cyan HUD theme. Independent plugin bundle like the visual pack; it adds features that do not change the drawing itself. First item: a composer-dock session spend pill with a seven-segment reading, click-open for this session's balance/token usage and a seven-day summary.",
+  "license": "MIT",
+  "author": "VMW_HW",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "music.js",
+    "local.js",
+    "fonts.js",
+    "fonts/*",
+    "smtc-worker.ps1",
+    "smtc-control.ps1",
+    "dpapi-key.ps1"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "theme",
+    "function",
+    "enhancement"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VMWHW/dsh-exv-theme-function.git"
+  },
+  "homepage": "https://github.com/VMWHW/dsh-exv-theme-function#readme",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
