@@ -23,6 +23,8 @@
     "music.js",
     "local.js",
     "fonts.js",
+    "audio.js",
+    "audio-worker.ps1",
     "fonts/*",
     "smtc-worker.ps1",
     "smtc-control.ps1",

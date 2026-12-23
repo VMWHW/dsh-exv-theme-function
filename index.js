@@ -14,6 +14,7 @@ import zlib from 'node:zlib';
 import { createMusicHost } from './music.js';
 import { createFontHost } from './fonts.js';
 import { createLocalMusicHost } from './local.js';
+import { createAudioHost } from './audio.js';
 
 export const inject = ['webServer'];
 
@@ -384,6 +385,22 @@ export function apply(ctx) {
       try { console.warn('[dsh-exv-fn-font] route registration failed', error && error.message); } catch (ignored) { /* ignore */ }
     }
     return () => {
+      if (typeof disposeRoutes === 'function') disposeRoutes();
+    };
+  });
+
+  /* 音频响应：Windows 默认输出设备的 WASAPI 回环 -> 120 段频谱（只读，内存里算）。
+     懒启动 worker、空闲回收、退出清干净；非 Windows 不 spawn，只回 supported:false。 */
+  const audio = createAudioHost({ log: (...parts) => { try { console.warn('[dsh-exv-fn-audio]', ...parts); } catch (error) { /* ignore */ } } });
+  ctx.effect(() => {
+    let disposeRoutes = null;
+    try {
+      disposeRoutes = audio.register(ctx.webServer);
+    } catch (error) {
+      try { console.warn('[dsh-exv-fn-audio] route registration failed', error && error.message); } catch (ignored) { /* ignore */ }
+    }
+    return () => {
+      try { audio.dispose(); } catch (error) { /* ignore */ }
       if (typeof disposeRoutes === 'function') disposeRoutes();
     };
   });
