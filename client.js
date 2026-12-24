@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
        - 面板上半部分只留本会话余额，下半部分是近 7 天余额（同款七段）+ 全量 token。
        这一份不碰画面：只加 dock 上的一颗读数与一个展开面板。 */
 
-    const BUILD = '2026-12-23T23:27:00+08:00';
+    const BUILD = '2026-12-24T10:16:00+08:00';
     window.__DSH_EXV_FN_BUILD__ = BUILD;
     /* __CV_VOICE_BEGIN__ */
     /* ===== CV 语音数据（生成文件；不要手改，改的是 _work/cv-voice/manifest.json + 跑 _tool/cv-voice-build.mjs）===== */
@@ -2075,7 +2075,7 @@ window.__ModuleLoader__.load({
         rSemi: false, rSemiDir: 'up', rAlpha: 80, rColorMode: 'normal', rColor: '#FFFFFF', rGlowColor: '#FFCCCC',
         rGlow: true, rColorGradient: true, rGlowGradient: true, rRhythm: true, rGradientRate: 30,
         /* 第53棒：律动模式（mode:'rhythm'）以环形为基准，共用 rColor* / rRadius / rCx / rCy / rLineWidth / rAlpha / rGlow*；以下为律动专属键。 */
-        mWaveLayers: 4, mLayerFalloff: 60, mAmp: 55, mPunch: 60, mAutoSize: true,
+        mCoreSides: 0, mWaveLayers: 4, mLayerFalloff: 60, mAmp: 55, mPunch: 60, mAutoSize: true,
         /* 第52棒：鼠标视差直接链接主题 config.parallax.grid（格阵的鼠标视差），不再单独存一份音频开关 —— vv 口径：同一开关两处同步，避免和格阵冲突。
            bStyle：format 格式化（当前这种常规格子）/ topGlow 顶部发光 / topOnly 仅顶部。
            bCell：solid 实心 / hollow 空心 / semi 半透明空心（内部填充 = 全局透明度的 40%，默认）。
@@ -2099,7 +2099,7 @@ window.__ModuleLoader__.load({
         falloff: [1, 100, true], rRadius: [5, 100, false], rRange: [1, 30, false], rCx: [0, 100, false], rCy: [0, 100, false], rLineWidth: [1, 30, false],
         rPolygon: [1, 12, true], rRotation: [-30, 30, true], rAlpha: [0, 100, false], rGradientRate: [1, 200, true],
         bWidth: [1, 120, true], bBarWidth: [1, 12, true], bRange: [1, 100, false], bAlpha: [0, 100, false], bX: [0, 100, false], bY: [0, 100, false], bGradientRate: [1, 200, true],
-        mWaveLayers: [2, 6, true], mLayerFalloff: [0, 100, false], mAmp: [0, 100, false], mPunch: [0, 100, false],
+        mCoreSides: [0, 16, true], mWaveLayers: [2, 6, true], mLayerFalloff: [0, 100, false], mAmp: [0, 100, false], mPunch: [0, 100, false],
       };
       const BOOLS = ['on', 'rSemi', 'rGlow', 'rColorGradient', 'rGlowGradient', 'rRhythm', 'bGlow', 'bColorGradient', 'bGlowGradient', 'bRhythm', 'bHeadAlphaFollow', 'bHeadColorFollow', 'mAutoSize'];
       const COLORS = ['rColor', 'rGlowColor', 'bColor', 'bGlowColor'];
@@ -2940,8 +2940,11 @@ function audioRenderWorkerMain() {
     const unit = Math.min(viewW, viewH) / 2;
     const R = (cfg.rRadius / 100) * unit * fx.scale;
     fx.cx = cx; fx.cy = cy; fx.R = R;
-    /* 外圈：频段响应闭合波浪（固定 12 瓣；在圆形基准 R 上只向外凸起）。 */
-    const lobes = 12;
+    /* 中央边数（mCoreSides，12-24 vv 要求加回）：0/1/2 = 正圆；3–16 = 正多边形（该边数同时作为外圈波瓣数）。
+       内圈每条尘土细线是固定形状（正圆 / 同一正多边形）；外圈频段响应波浪的基准形与内圈相同，只向外凸起。 */
+    const sidesRaw = Math.round(Number(cfg.mCoreSides) || 0);
+    const sides = sidesRaw >= 3 ? Math.min(16, sidesRaw) : 0;
+    const lobes = sides >= 3 ? sides : 12;
     fx.waveLobes = lobes;
     const lv = fx.lobeVals;
     for (let k = 0; k < lobes; k++) {
@@ -2950,6 +2953,13 @@ function audioRenderWorkerMain() {
       for (let i = Math.floor(s); i < Math.ceil(e) && i < BANDS; i++) { sum += wave[i]; cnt++; }
       lv[k] = clamp(((cnt ? sum / cnt : 0) - 0.12) / 0.72, 0, 1);
     }
+    const polyHalf = sides ? Math.PI / sides : 0;
+    const baseAt = (th, Rv) => {
+      if (!sides) return Rv;
+      let phi = (th + Math.PI / 2) % (2 * Math.PI / sides); if (phi < 0) phi += 2 * Math.PI / sides; if (phi > polyHalf) phi = 2 * Math.PI / sides - phi;
+      return Rv * Math.cos(polyHalf) / Math.cos(polyHalf - phi);
+    };
+    const maxR = unit * 0.95 - 6;
     const pts = fx.pts;
     const ampR = R * (0.04 + 0.50 * mAmp);
     for (let i = 0; i < RH_POINTS; i++) {
@@ -2957,20 +2967,21 @@ function audioRenderWorkerMain() {
       const p0 = lv[(k + lobes - 1) % lobes]; const p1 = lv[k]; const p2 = lv[(k + 1) % lobes]; const p3 = lv[(k + 2) % lobes];
       const v = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
       const th = -Math.PI / 2 + i * 2 * Math.PI / RH_POINTS;
-      const rr = R + ampR * Math.max(0, v);
+      const rr = Math.min(maxR, baseAt(th, R) + ampR * Math.max(0, v));
       pts[i * 2] = cx + Math.cos(th) * rr; pts[i * 2 + 1] = cy + Math.sin(th) * rr;
     }
-    /* 内圈尘土细线：固定圆形，只在整圈确实被鼓点顶大（scale/autoBase > 1）时短暂震开、快速回落。 */
+    /* 内圈尘土细线：固定形状（正圆 / 正多边形），只在整圈确实被鼓点顶大（scale/autoBase > 1）时短暂震开、快速回落。 */
     const K = clamp(Math.round(Number(cfg.mWaveLayers) || 4), 2, 6);
     fx.waveLayers = K;
     const expand = cfg.mAutoSize === false ? 0 : clamp((fx.scale / autoBase - 1) / 0.08, 0, 1);
     const layerPts = fx.layerPts;
     for (let j = 0; j < K; j++) {
-      const Rj = R + R * fx.dust[j] * expand * (0.04 + 0.05 * j);
+      const Rj = Math.min(maxR, R + R * fx.dust[j] * expand * (0.04 + 0.05 * j));
       const baseIndex = j * RH_POINTS * 2;
       for (let i = 0; i < RH_POINTS; i++) {
         const th = -Math.PI / 2 + i * 2 * Math.PI / RH_POINTS;
-        layerPts[baseIndex + i * 2] = cx + Math.cos(th) * Rj; layerPts[baseIndex + i * 2 + 1] = cy + Math.sin(th) * Rj;
+        const rr = baseAt(th, Rj);
+        layerPts[baseIndex + i * 2] = cx + Math.cos(th) * rr; layerPts[baseIndex + i * 2 + 1] = cy + Math.sin(th) * rr;
       }
     }
   }
@@ -4077,12 +4088,13 @@ void main() {
         { type: 'hint', text: '位移呼吸直接链接格阵的「位移呼吸」开关（与 背景编辑 → 格阵 两处同步）：开启时格阵壳（连同挂在里面的音频叠加层）缓慢呼吸漂移；关掉后这份呼吸位移停止，音频也随之静止。呼吸幅度仍在格阵页调；亮度呼吸是格阵自己的事，不影响音频位置。', hidden: (v) => v.mode === 'bar' },
         /* 第53棒：律动模式专属设置（以环形为基准，共用上面的圆心 / 半径 / 线宽 / 透明度与下面的颜色）。 */
         { type: 'group', text: '律动模式', hidden: (v) => v.mode !== 'rhythm' },
+        { type: 'slider', key: 'mCoreSides', label: '中央边数', min: 0, max: 16, unit: '边', defaultValue: 0, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'slider', key: 'mWaveLayers', label: '细线层数', min: 2, max: 6, unit: '层', defaultValue: 4, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'slider', key: 'mLayerFalloff', label: '回落差速', min: 0, max: 100, unit: '%', defaultValue: 60, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'slider', key: 'mAmp', label: '起伏强度', min: 0, max: 100, unit: '%', defaultValue: 55, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'slider', key: 'mPunch', label: '鼓点冲击', min: 0, max: 100, unit: '%', defaultValue: 60, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'switch', key: 'mAutoSize', label: '整环自动调节', hidden: (v) => v.mode !== 'rhythm' },
-        { type: 'hint', text: '律动模式（唯一形态，无子模式）以环形为基准：鼓点检测只看 47–105Hz 底鼓段（线性幅度 + 绝对门限），前奏 / 尾奏小音量不会乱放大，drop 里的重 kick 才把整环顶起来。内圈＝固定圆形的多重细线（「细线层数」2–6，越往外越细越淡），不会被频率拉变形，平时都收在同一条基准圆环上，只在整圈被 kick 顶大后短暂向外震开一小段、随即极快回落（「回落差速」控制各层回落快慢差异）；内圈只给最里面最粗的那条线加辉光，外层细线只画清晰线条。外圈＝频段响应闭合波浪（固定 12 瓣，「起伏强度」控制凸起幅度），它跟随内圈一起按鼓点缩放，又随各频段能量形变，静音时频段响应为 0、外圈与内圈完全重合；外圈使用标准线宽与辉光。「整环自动调节」关闭后整环大小固定、内圈也不再被震起。颜色、圆心、半径、线宽、透明度、辉光沿用上面的环形设置。', hidden: (v) => v.mode !== 'rhythm' },
+        { type: 'hint', text: '律动模式（唯一形态，无子模式）以环形为基准：鼓点检测只看 47–105Hz 底鼓段（线性幅度 + 绝对门限），前奏 / 尾奏小音量不会乱放大，drop 里的重 kick 才把整环顶起来。「中央边数」0（或 1/2）为正圆，3–16 为同样边数的正多边形：内圈与外圈的基准形都跟着变成该形状，外圈波瓣数也自动跟随边数（正圆固定 12 瓣，不再有独立波瓣数设置）。内圈＝固定形状的多重细线（「细线层数」2–6，越往外越细越淡），不会被频率拉变形，平时都收在同一条基准形上，只在整圈被 kick 顶大后短暂向外震开一小段、随即极快回落（「回落差速」控制各层回落快慢差异）；内圈只给最里面最粗的那条线加辉光，外层细线只画清晰线条。外圈＝频段响应闭合波浪（「起伏强度」控制凸起幅度），它跟随内圈一起按鼓点缩放，又随各频段能量形变，静音时频段响应为 0、外圈与内圈完全重合；外圈使用标准线宽与辉光。「整环自动调节」关闭后整环大小固定、内圈也不再被震起。颜色、圆心、半径、线宽、透明度、辉光沿用上面的环形设置。', hidden: (v) => v.mode !== 'rhythm' },
         { type: 'group', text: '环形 / 律动颜色', hidden: (v) => v.mode === 'bar' },
         { type: 'segmented', key: 'rColorMode', label: '色彩模式', options: [{ id: 'normal', label: '普通模式' }, { id: 'hue', label: '纯色渐变' }, { id: 'rainbow', label: '彩虹渐变' }], hidden: (v) => v.mode === 'bar' },
         { type: 'custom', key: 'rColorControl', render: (values, helpers) => colorControl(values, helpers, 'r'), hidden: (v) => v.mode === 'bar' },
