@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
        - 面板上半部分只留本会话余额，下半部分是近 7 天余额（同款七段）+ 全量 token。
        这一份不碰画面：只加 dock 上的一颗读数与一个展开面板。 */
 
-    const BUILD = '2026-12-24T10:16:00+08:00';
+    const BUILD = '2026-12-24T20:10:00+08:00';
     window.__DSH_EXV_FN_BUILD__ = BUILD;
     /* __CV_VOICE_BEGIN__ */
     /* ===== CV 语音数据（生成文件；不要手改，改的是 _work/cv-voice/manifest.json + 跑 _tool/cv-voice-build.mjs）===== */
@@ -2688,9 +2688,9 @@ function audioRenderWorkerMain() {
 
   const ringFx = { wave: new Float32Array(BANDS), offset: 0, hue: 0, hueDir: 1, rainbow: 0, colorMode: '', p1: new Float32Array(BANDS * 2), p2: new Float32Array(BANDS * 2) };
   const barFx = { wave: new Float32Array(BANDS), hue: 0, hueDir: 1, rainbow: 0, colorMode: '' };
-  /* 第53棒：律动模式（频谱形态第三项；无子模式）。固定圆形内圈尘土细线 + 频段响应外圈波浪 + 底鼓脉冲 + 整环自动调节。 */
+  /* 第53棒：律动模式（频谱形态第三项；无子模式）。固定内圈尘土细线 + 外圈：正多边形为几何外键，正圆为频段响应波浪 + 底鼓脉冲 + 整环自动调节。 */
   const RH_POINTS = 120;
-  const rhythmFx = { wave: new Float32Array(BANDS), pts: new Float32Array(RH_POINTS * 2), lobeVals: new Float32Array(24), layerPts: new Float32Array(6 * RH_POINTS * 2), waveLayers: 4, waveLobes: 12, dust: new Float32Array(6), cx: 0, cy: 0, R: 0, hue: 0, hueDir: 1, rainbow: 0, colorMode: '', fast: 0, slow: 0, pulse: 0, level: 0, low: 0, lowDrive: 0, scale: 1, clock: 0, lastBeat: -1, beats: 0 };
+  const rhythmFx = { wave: new Float32Array(BANDS), pts: new Float32Array(RH_POINTS * 2), lobeVals: new Float32Array(24), layerPts: new Float32Array(6 * RH_POINTS * 2), waveLayers: 4, waveLobes: 12, geoSides: 0, dust: new Float32Array(6), cx: 0, cy: 0, R: 0, hue: 0, hueDir: 1, rainbow: 0, colorMode: '', fast: 0, slow: 0, pulse: 0, level: 0, low: 0, lowDrive: 0, scale: 1, clock: 0, lastBeat: -1, beats: 0 };
   const resampledBuf = new Float32Array(BANDS);
   let cellBuf = new Int16Array(65536);
   let tipBuf = new Int16Array(1024);
@@ -2720,7 +2720,7 @@ function audioRenderWorkerMain() {
       avgDrawMs: perf.draws ? Math.round((perf.drawMsSum / perf.draws) * 100) / 100 : 0, maxDrawMs: Math.round(perf.drawMsMax * 100) / 100, lastDrawMs: Math.round(perf.lastDrawMs * 100) / 100,
       avgClearMs: perf.draws ? Math.round((perf.clearMsSum / perf.draws) * 100) / 100 : 0, avgPaintMs: perf.draws ? Math.round((perf.paintMsSum / perf.draws) * 100) / 100 : 0,
       fetchOk: perf.fetchOk, fetchFail: perf.fetchFail, lastError: perf.lastError, nativeRaf, glowMode: gl ? 'gl-sdf-neon' : 'additive-passes', cachedTheme: true, envGridOn: Boolean(env.gridOn), lastPrimitives,
-      rhythmPulse: Math.round(rhythmFx.pulse * 1000) / 1000, rhythmScale: Math.round(rhythmFx.scale * 1000) / 1000, rhythmLow: Math.round(rhythmFx.lowDrive * 1000) / 1000, rhythmBeats: rhythmFx.beats, rhythmLobes: rhythmFx.waveLobes,
+      rhythmPulse: Math.round(rhythmFx.pulse * 1000) / 1000, rhythmScale: Math.round(rhythmFx.scale * 1000) / 1000, rhythmLow: Math.round(rhythmFx.lowDrive * 1000) / 1000, rhythmBeats: rhythmFx.beats, rhythmLobes: rhythmFx.waveLobes, rhythmBonds: rhythmFx.geoSides,
     };
   };
   const postStats = (now, force) => { if (!force && now - lastPostAt < 350) return; lastPostAt = now; try { self.postMessage(nowStats(now)); } catch (error) { /* ignore */ } };
@@ -2940,12 +2940,14 @@ function audioRenderWorkerMain() {
     const unit = Math.min(viewW, viewH) / 2;
     const R = (cfg.rRadius / 100) * unit * fx.scale;
     fx.cx = cx; fx.cy = cy; fx.R = R;
-    /* 中央边数（mCoreSides，12-24 vv 要求加回）：0/1/2 = 正圆；3–16 = 正多边形（该边数同时作为外圈波瓣数）。
-       内圈每条尘土细线是固定形状（正圆 / 同一正多边形）；外圈频段响应波浪的基准形与内圈相同，只向外凸起。 */
+    /* 中央边数（mCoreSides）：0/1/2 = 正圆；3–16 = 正多边形。内圈每条尘土细线都是同一固定形状。
+       外圈：正圆保留当前频段响应闭合波浪（固定 12 瓣）；正多边形改为几何外键——将每条内边沿外法线原样平移到外面，
+       成 N 条长度、方向不变的独立键（如六边形外 6 条键）；每条键按自己的频段能量额外外浮，整体随 R 一起缩放。 */
     const sidesRaw = Math.round(Number(cfg.mCoreSides) || 0);
     const sides = sidesRaw >= 3 ? Math.min(16, sidesRaw) : 0;
     const lobes = sides >= 3 ? sides : 12;
     fx.waveLobes = lobes;
+    fx.geoSides = sides;
     const lv = fx.lobeVals;
     for (let k = 0; k < lobes; k++) {
       const s = k * BANDS / lobes; const e = (k + 1) * BANDS / lobes;
@@ -2961,14 +2963,32 @@ function audioRenderWorkerMain() {
     };
     const maxR = unit * 0.95 - 6;
     const pts = fx.pts;
-    const ampR = R * (0.04 + 0.50 * mAmp);
-    for (let i = 0; i < RH_POINTS; i++) {
-      const t = i * lobes / RH_POINTS; const k = Math.floor(t) % lobes; const f = t - Math.floor(t);
-      const p0 = lv[(k + lobes - 1) % lobes]; const p1 = lv[k]; const p2 = lv[(k + 1) % lobes]; const p3 = lv[(k + 2) % lobes];
-      const v = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
-      const th = -Math.PI / 2 + i * 2 * Math.PI / RH_POINTS;
-      const rr = Math.min(maxR, baseAt(th, R) + ampR * Math.max(0, v));
-      pts[i * 2] = cx + Math.cos(th) * rr; pts[i * 2 + 1] = cy + Math.sin(th) * rr;
+    if (sides) {
+      /* 几何外键：第 k 条键 = 内圈第 k 条边两端沿该边中点向外的法线平移 gap_k；边向量不变，所以长度、方向原封不动。
+         基础外移 0.20R，即使静音也独立悬在内圈外侧；lv[k] 只让对应边额外向外浮动，整体已含 R 的鼓点缩放。 */
+      const gapBase = R * 0.20;
+      const respAmp = R * (0.04 + 0.50 * mAmp);
+      for (let k = 0; k < sides; k++) {
+        const th = -Math.PI / 2 + k * 2 * Math.PI / sides;
+        const th2 = th + 2 * Math.PI / sides;
+        const mid = th + Math.PI / sides;
+        const vx = cx + Math.cos(th) * R; const vy = cy + Math.sin(th) * R;
+        const wx = cx + Math.cos(th2) * R; const wy = cy + Math.sin(th2) * R;
+        const gap = gapBase + respAmp * lv[k];
+        const nx = Math.cos(mid); const ny = Math.sin(mid);
+        pts[k * 4] = vx + nx * gap; pts[k * 4 + 1] = vy + ny * gap;
+        pts[k * 4 + 2] = wx + nx * gap; pts[k * 4 + 3] = wy + ny * gap;
+      }
+    } else {
+      const ampR = R * (0.04 + 0.50 * mAmp);
+      for (let i = 0; i < RH_POINTS; i++) {
+        const t = i * lobes / RH_POINTS; const k = Math.floor(t) % lobes; const f = t - Math.floor(t);
+        const p0 = lv[(k + lobes - 1) % lobes]; const p1 = lv[k]; const p2 = lv[(k + 1) % lobes]; const p3 = lv[(k + 2) % lobes];
+        const v = 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
+        const th = -Math.PI / 2 + i * 2 * Math.PI / RH_POINTS;
+        const rr = Math.min(maxR, baseAt(th, R) + ampR * Math.max(0, v));
+        pts[i * 2] = cx + Math.cos(th) * rr; pts[i * 2 + 1] = cy + Math.sin(th) * rr;
+      }
     }
     /* 内圈尘土细线：固定形状（正圆 / 正多边形），只在整圈确实被鼓点顶大（scale/autoBase > 1）时短暂震开、快速回落。 */
     const K = clamp(Math.round(Number(cfg.mWaveLayers) || 4), 2, 6);
@@ -3011,12 +3031,16 @@ function audioRenderWorkerMain() {
       }
       ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = colors.paint; ctx.lineWidth = width; ctx.globalAlpha = a; ctx.stroke();
     }
-    /* 外圈：频段响应闭合波浪（标准线宽 lw + 辉光）。 */
+    /* 外圈：正多边形时画 N 条独立外键（不闭合，每条键两端圆头）；正圆时画频段响应闭合波浪。标准线宽 lw + 辉光不变。 */
     const waveArr = fx.pts;
     ctx.beginPath();
-    ctx.moveTo(waveArr[0], waveArr[1]);
-    for (let i = 1; i < RH_POINTS; i++) ctx.lineTo(waveArr[i * 2], waveArr[i * 2 + 1]);
-    ctx.closePath();
+    if (fx.geoSides) {
+      for (let k = 0; k < fx.geoSides; k++) { const o = k * 4; ctx.moveTo(waveArr[o], waveArr[o + 1]); ctx.lineTo(waveArr[o + 2], waveArr[o + 3]); }
+    } else {
+      ctx.moveTo(waveArr[0], waveArr[1]);
+      for (let i = 1; i < RH_POINTS; i++) ctx.lineTo(waveArr[i * 2], waveArr[i * 2 + 1]);
+      ctx.closePath();
+    }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (cfg.rGlow !== false) {
       ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = glowBrush;
@@ -3574,7 +3598,12 @@ void main() {
       for (let i = 0; i < RH_POINTS; i++) { const k1 = off + i * 2; const k2 = off + ((i + 1) % RH_POINTS) * 2; pushEdge(allPts[k1], allPts[k1 + 1], allPts[k2], allPts[k2 + 1], width, a, 0.55, gsv); }
     }
     const wavePts = fx.pts;
-    for (let i = 0; i < RH_POINTS; i++) { const k1 = i * 2; const k2 = ((i + 1) % RH_POINTS) * 2; pushEdge(wavePts[k1], wavePts[k1 + 1], wavePts[k2], wavePts[k2 + 1], lwG, alpha, 0.55, gs); }
+    if (fx.geoSides) {
+      /* 正多边形：外圈 = N 条独立几何外键，直接画平移后的整条边，两端 round；不延长、不相接。 */
+      for (let k = 0; k < fx.geoSides; k++) { const o = k * 4; push(wavePts[o], wavePts[o + 1], wavePts[o + 2], wavePts[o + 3], lwG, alpha, gs, 1); }
+    } else {
+      for (let i = 0; i < RH_POINTS; i++) { const k1 = i * 2; const k2 = ((i + 1) % RH_POINTS) * 2; pushEdge(wavePts[k1], wavePts[k1 + 1], wavePts[k2], wavePts[k2 + 1], lwG, alpha, 0.55, gs); }
+    }
     lastPrimitives = n;
     if (!n) return;
     if (segData.length < n * SEG_STRIDE) segData = new Float32Array(Math.ceil(n * 1.5) * SEG_STRIDE);
@@ -3783,7 +3812,7 @@ void main() {
     status = { supported: true, reason: '', routeError: false, ready: false };
     perf.rafTicks = 0; perf.draws = 0; perf.firstRafAt = 0; perf.lastRafAt = 0; perf.firstDrawAt = 0; perf.lastDrawAt = 0; perf.drawMsSum = 0; perf.drawMsMax = 0; perf.lastDrawMs = 0; perf.clearMsSum = 0; perf.paintMsSum = 0; perf.fetchOk = 0; perf.fetchFail = 0; perf.lastError = null;
     latestBands = null; latestAt = 0; ringFx.wave.fill(0); barFx.wave.fill(0); ringFx.offset = 0; lastPrimitives = 0;
-    rhythmFx.wave.fill(0); rhythmFx.pts.fill(0); rhythmFx.layerPts.fill(0); rhythmFx.dust.fill(0); rhythmFx.waveLayers = 4; rhythmFx.fast = 0; rhythmFx.slow = 0; rhythmFx.pulse = 0; rhythmFx.level = 0; rhythmFx.low = 0; rhythmFx.lowDrive = 0; rhythmFx.scale = 1; rhythmFx.clock = 0; rhythmFx.lastBeat = -1; rhythmFx.beats = 0;
+    rhythmFx.wave.fill(0); rhythmFx.pts.fill(0); rhythmFx.layerPts.fill(0); rhythmFx.dust.fill(0); rhythmFx.waveLayers = 4; rhythmFx.geoSides = 0; rhythmFx.fast = 0; rhythmFx.slow = 0; rhythmFx.pulse = 0; rhythmFx.level = 0; rhythmFx.low = 0; rhythmFx.lowDrive = 0; rhythmFx.scale = 1; rhythmFx.clock = 0; rhythmFx.lastBeat = -1; rhythmFx.beats = 0;
     resetPacing();
     clearFull();
     scheduleFetch(0);
@@ -4094,7 +4123,7 @@ void main() {
         { type: 'slider', key: 'mAmp', label: '起伏强度', min: 0, max: 100, unit: '%', defaultValue: 55, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'slider', key: 'mPunch', label: '鼓点冲击', min: 0, max: 100, unit: '%', defaultValue: 60, hidden: (v) => v.mode !== 'rhythm' },
         { type: 'switch', key: 'mAutoSize', label: '整环自动调节', hidden: (v) => v.mode !== 'rhythm' },
-        { type: 'hint', text: '律动模式（唯一形态，无子模式）以环形为基准：鼓点检测只看 47–105Hz 底鼓段（线性幅度 + 绝对门限），前奏 / 尾奏小音量不会乱放大，drop 里的重 kick 才把整环顶起来。「中央边数」0（或 1/2）为正圆，3–16 为同样边数的正多边形：内圈与外圈的基准形都跟着变成该形状，外圈波瓣数也自动跟随边数（正圆固定 12 瓣，不再有独立波瓣数设置）。内圈＝固定形状的多重细线（「细线层数」2–6，越往外越细越淡），不会被频率拉变形，平时都收在同一条基准形上，只在整圈被 kick 顶大后短暂向外震开一小段、随即极快回落（「回落差速」控制各层回落快慢差异）；内圈只给最里面最粗的那条线加辉光，外层细线只画清晰线条。外圈＝频段响应闭合波浪（「起伏强度」控制凸起幅度），它跟随内圈一起按鼓点缩放，又随各频段能量形变，静音时频段响应为 0、外圈与内圈完全重合；外圈使用标准线宽与辉光。「整环自动调节」关闭后整环大小固定、内圈也不再被震起。颜色、圆心、半径、线宽、透明度、辉光沿用上面的环形设置。', hidden: (v) => v.mode !== 'rhythm' },
+        { type: 'hint', text: '律动模式（唯一形态，无子模式）以环形为基准：鼓点检测只看 47–105Hz 底鼓段（线性幅度 + 绝对门限），前奏 / 尾奏小音量不会乱放大，drop 里的重 kick 才把整环顶起来。内圈＝固定形状的多重细线（「细线层数」2–6，越往外越细越淡），不会被频率拉变形，平时都收在同一条基准形上，只在整圈被 kick 顶大后短暂向外震开一小段、随即极快回落（「回落差速」控制各层回落快慢差异）；内圈只给最里面最粗的那条线加辉光，外层细线只画清晰线条。外圈随「中央边数」切换：0（或 1/2）为正圆，保留当前两层圆环——内圈固定细线 + 外圈频段响应闭合波浪（固定 12 瓣，「起伏强度」控制凸起幅度），静音时外圈与内圈重合；3–16 为同样边数的正多边形，外圈改为几何外键——把内圈每条边原封不动平行搬到外侧，成同样数量的独立「键」（如六边形外侧 6 条键），每条键随对应频段的能量向外浮动、长度不变，整体跟随鼓点缩放。「起伏强度」在几何外键下控制每条键随频段外浮的幅度。外圈使用标准线宽与辉光。「整环自动调节」关闭后整环大小固定、内圈也不再被震起。颜色、圆心、半径、线宽、透明度、辉光沿用上面的环形设置。', hidden: (v) => v.mode !== 'rhythm' },
         { type: 'group', text: '环形 / 律动颜色', hidden: (v) => v.mode === 'bar' },
         { type: 'segmented', key: 'rColorMode', label: '色彩模式', options: [{ id: 'normal', label: '普通模式' }, { id: 'hue', label: '纯色渐变' }, { id: 'rainbow', label: '彩虹渐变' }], hidden: (v) => v.mode === 'bar' },
         { type: 'custom', key: 'rColorControl', render: (values, helpers) => colorControl(values, helpers, 'r'), hidden: (v) => v.mode === 'bar' },
