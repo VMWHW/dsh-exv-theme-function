@@ -2,7 +2,7 @@
   "name": "dsh-exv-theme-function",
   "version": "0.1.0",
   "type": "module",
-  "description": "EXV Theme Function: optional function enhancement pack for the EXV cyan HUD theme. Independent plugin bundle like the visual pack; it adds features that do not change the drawing itself. First item: a composer-dock session spend pill with a seven-segment reading, click-open for this session's balance/token usage and a seven-day summary.",
+  "description": "EXV Theme Function: optional function enhancement pack for the DSH EXV Theme — session-spend ledger, component and HUD sounds, CV voice, a link/local music player with lyrics, font replacement and UI font scaling, and a live system-audio visualizer.",
   "license": "MIT",
   "author": "VMW_HW",
   "exports": {
@@ -35,11 +35,21 @@
     "deepseek-harness",
     "dsh-plugin",
     "theme",
-    "function",
-    "enhancement"
+    "enhancement",
+    "theme-enhancement",
+    "hud",
+    "music-player",
+    "lyrics",
+    "netease-cloud-music",
+    "audio-visualizer",
+    "spectrum-analyzer",
+    "sound-effects",
+    "live2d",
+    "character-voice",
+    "font-replacement"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.4.0"
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
   },
   "repository": {
     "type": "git",
