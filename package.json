@@ -39,7 +39,7 @@
     "enhancement"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0"
   },
   "repository": {
     "type": "git",
