@@ -1,6 +1,6 @@
 {
   "name": "dsh-exv-theme-function",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "EXV Theme Function: optional function enhancement pack for the DSH EXV Theme — session-spend ledger, component and HUD sounds, CV voice, a link/local music player with lyrics, font replacement and UI font scaling, and a live system-audio visualizer.",
   "license": "MIT",
